@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NEON HELL: Bullet Dodge</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      font-family: Inter, Pretendard, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      color: #fff;
+      background:
+        radial-gradient(circle at 20% 20%, rgba(255, 0, 128, 0.35), transparent 34%),
+        radial-gradient(circle at 80% 30%, rgba(0, 229, 255, 0.32), transparent 34%),
+        radial-gradient(circle at 50% 85%, rgba(168, 85, 247, 0.35), transparent 32%),
+        #05050a;
+    }
+
+    .shell {
+      width: min(96vw, 980px);
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+      padding: 18px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 28px;
+      background: rgba(8, 8, 18, 0.58);
+      box-shadow: 0 30px 100px rgba(0, 0, 0, 0.55), inset 0 0 60px rgba(0, 229, 255, 0.05);
+      backdrop-filter: blur(18px);
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 0 4px;
+    }
+
+    .title {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(26px, 5vw, 50px);
+      line-height: 0.9;
+      letter-spacing: -0.08em;
+      text-transform: uppercase;
+      text-shadow: 0 0 18px rgba(0, 229, 255, 0.65), 0 0 36px rgba(255, 0, 128, 0.45);
+    }
+
+    .subtitle {
+      font-size: 13px;
+      color: rgba(255, 255, 255, 0.68);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .hud {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .pill {
+      min-width: 92px;
+      padding: 10px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.08);
+      box-shadow: inset 0 0 24px rgba(255, 255, 255, 0.04);
+      font-size: 13px;
+      text-align: center;
+    }
+
+    .pill strong {
+      color: #00e5ff;
+      font-size: 16px;
+      margin-left: 4px;
+    }
+
+    .arena-wrap {
+      position: relative;
+      border-radius: 24px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      box-shadow: 0 0 50px rgba(0, 229, 255, 0.13), 0 0 70px rgba(255, 0, 128, 0.12);
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      background: #060611;
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      background: linear-gradient(135deg, rgba(5,5,10,0.68), rgba(8,8,20,0.35));
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 180ms ease;
+    }
+
+    .overlay.show {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .card {
+      width: min(92%, 540px);
+      padding: 30px;
+      border-radius: 28px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(10, 10, 24, 0.82);
+      box-shadow: 0 26px 70px rgba(0, 0, 0, 0.45), inset 0 0 50px rgba(0, 229, 255, 0.08);
+      text-align: center;
+      backdrop-filter: blur(18px);
+    }
+
+    .card h2 {
+      margin: 0 0 10px;
+      font-size: clamp(30px, 6vw, 62px);
+      letter-spacing: -0.08em;
+      text-transform: uppercase;
+    }
+
+    .card p {
+      margin: 8px 0 22px;
+      color: rgba(255, 255, 255, 0.76);
+      line-height: 1.6;
+    }
+
+    button {
+      cursor: pointer;
+      border: 0;
+      padding: 14px 24px;
+      border-radius: 999px;
+      color: #060611;
+      font-weight: 900;
+      letter-spacing: -0.02em;
+      background: linear-gradient(135deg, #00e5ff, #ff2aa1, #ffe600);
+      box-shadow: 0 0 28px rgba(0, 229, 255, 0.35), 0 10px 24px rgba(255, 0, 128, 0.25);
+      transform: translateY(0);
+      transition: transform 120ms ease, filter 120ms ease;
+    }
+
+    button:hover {
+      transform: translateY(-2px);
+      filter: saturate(1.25);
+    }
+
+    .hint {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      color: rgba(255, 255, 255, 0.62);
+      font-size: 13px;
+      padding: 0 4px;
+      flex-wrap: wrap;
+    }
+
+    .kbd {
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 8px;
+      padding: 2px 7px;
+      margin: 0 1px;
+      box-shadow: inset 0 -2px rgba(255,255,255,0.08);
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <section class="topbar">
+      <div class="title">
+        <h1>NEON HELL</h1>
+        <div class="subtitle">Arcade bullet-hell dodge prototype</div>
+      </div>
+      <div class="hud">
+        <div class="pill">목숨 <strong id="lives">3</strong></div>
+        <div class="pill">점수 <strong id="score">0</strong></div>
+        <div class="pill">레벨 <strong id="level">1</strong></div>
+      </div>
+    </section>
+
+    <section class="arena-wrap">
+      <canvas id="game" width="940" height="620" aria-label="총알 피하기 게임"></canvas>
+      <div id="overlay" class="overlay show">
+        <div class="card">
+          <h2 id="overlayTitle">Ready?</h2>
+          <p id="overlayText">
+            동방 프로젝트와 사이쿄식 탄막 슈팅 감성을 모티브로 한 네온 회피 게임입니다.<br />
+            방향키로 이동하고, 빛나는 탄막 사이를 오래 버티세요.
+          </p>
+          <button id="startBtn">게임 시작</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="hint">
+      <span>이동: <span class="kbd">←</span> <span class="kbd">↑</span> <span class="kbd">↓</span> <span class="kbd">→</span></span>
+      <span>팁: 플레이어 중심의 작은 코어만 피격 판정입니다.</span>
+    </section>
+  </main>
+
+  <script>
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+
+    const livesEl = document.getElementById("lives");
+    const scoreEl = document.getElementById("score");
+    const levelEl = document.getElementById("level");
+    const overlay = document.getElementById("overlay");
+    const overlayTitle = document.getElementById("overlayTitle");
+    const overlayText = document.getElementById("overlayText");
+    const startBtn = document.getElementById("startBtn");
+
+    const keys = new Set();
+    const bullets = [];
+    const particles = [];
+
+    const player = {
+      x: canvas.width / 2,
+      y: canvas.height - 90,
+      radius: 17,
+      hitRadius: 5,
+      speed: 5.1,
+      invincibleUntil: 0,
+    };
+
+    let lives = 3;
+    let score = 0;
+    let level = 1;
+    let running = false;
+    let lastTime = 0;
+    let spawnTimer = 0;
+    let patternIndex = 0;
+    let bossAngle = 0;
+    let shake = 0;
+
+    const boss = {
+      x: canvas.width / 2,
+      y: 105,
+      radius: 34,
+      phase: 0,
+    };
+
+    window.addEventListener("keydown", (e) => {
+      if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) {
+        e.preventDefault();
+        keys.add(e.key);
+      }
+    });
+
+    window.addEventListener("keyup", (e) => keys.delete(e.key));
+    startBtn.addEventListener("click", startGame);
+
+    function startGame() {
+      bullets.length = 0;
+      particles.length = 0;
+      lives = 3;
+      score = 0;
+      level = 1;
+      patternIndex = 0;
+      bossAngle = 0;
+      spawnTimer = 0;
+      shake = 0;
+      player.x = canvas.width / 2;
+      player.y = canvas.height - 90;
+      player.invincibleUntil = performance.now() + 1400;
+      running = true;
+      overlay.classList.remove("show");
+      updateHud();
+      lastTime = performance.now();
+      requestAnimationFrame(loop);
+    }
+
+    function updateHud() {
+      livesEl.textContent = lives;
+      scoreEl.textContent = Math.floor(score);
+      levelEl.textContent = level;
+    }
+
+    function loop(now) {
+      if (!running) return;
+      const dt = Math.min((now - lastTime) / 16.67, 2.2);
+      lastTime = now;
+
+      update(dt, now);
+      draw(now);
+      requestAnimationFrame(loop);
+    }
+
+    function update(dt, now) {
+      score += dt * 0.72;
+      level = Math.min(9, 1 + Math.floor(score / 280));
+      boss.phase += dt * 0.032;
+      boss.x = canvas.width / 2 + Math.sin(boss.phase) * 210;
+      boss.y = 105 + Math.sin(boss.phase * 1.7) * 22;
+      bossAngle += dt * (0.035 + level * 0.0025);
+
+      movePlayer(dt);
+      spawnTimer -= dt;
+      if (spawnTimer <= 0) {
+        firePattern(now);
+        spawnTimer = Math.max(8, 23 - level * 1.45);
+      }
+
+      updateBullets(dt);
+      updateParticles(dt);
+      updateHud();
+      if (shake > 0) shake *= 0.84;
+    }
+
+    function movePlayer(dt) {
+      let dx = 0;
+      let dy = 0;
+      if (keys.has("ArrowLeft")) dx -= 1;
+      if (keys.has("ArrowRight")) dx += 1;
+      if (keys.has("ArrowUp")) dy -= 1;
+      if (keys.has("ArrowDown")) dy += 1;
+
+      if (dx !== 0 || dy !== 0) {
+        const len = Math.hypot(dx, dy);
+        dx /= len;
+        dy /= len;
+      }
+
+      player.x += dx * player.speed * dt;
+      player.y += dy * player.speed * dt;
+      player.x = clamp(player.x, 28, canvas.width - 28);
+      player.y = clamp(player.y, 42, canvas.height - 28);
+    }
+
+    function firePattern(now) {
+      patternIndex = (patternIndex + 1) % 4;
+      const density = 14 + level * 3;
+
+      if (patternIndex === 0) spiralBurst(density, 2.2 + level * 0.13);
+      if (patternIndex === 1) aimedFan(10 + level, 2.7 + level * 0.12);
+      if (patternIndex === 2) flowerRing(18 + level * 2, 1.9 + level * 0.12);
+      if (patternIndex === 3) sideCurtain(7 + level, 2.6 + level * 0.11);
+
+      if (level >= 5 && now % 3 < 1.2) aimedFan(7, 3.6);
+    }
+
+    function spiralBurst(count, speed) {
+      for (let i = 0; i < count; i++) {
+        const angle = bossAngle + (Math.PI * 2 * i) / count;
+        addBullet(boss.x, boss.y, angle, speed, 8, "cyan");
+      }
+    }
+
+    function aimedFan(count, speed) {
+      const base = Math.atan2(player.y - boss.y, player.x - boss.x);
+      const spread = 0.95;
+      for (let i = 0; i < count; i++) {
+        const t = count === 1 ? 0 : i / (count - 1);
+        const angle = base - spread / 2 + spread * t;
+        addBullet(boss.x, boss.y, angle, speed, 7, "pink");
+      }
+    }
+
+    function flowerRing(count, speed) {
+      for (let i = 0; i < count; i++) {
+        const wobble = Math.sin(i * 5 + bossAngle * 3) * 0.22;
+        const angle = bossAngle * 0.7 + (Math.PI * 2 * i) / count + wobble;
+        addBullet(boss.x, boss.y, angle, speed, 6, "gold");
+      }
+    }
+
+    function sideCurtain(count, speed) {
+      for (let i = 0; i < count; i++) {
+        const y = 70 + i * ((canvas.height - 150) / count);
+        addBullet(0, y, 0.12 + Math.sin(bossAngle + i) * 0.22, speed, 7, "violet");
+        addBullet(canvas.width, y + 24, Math.PI - 0.12 + Math.cos(bossAngle + i) * 0.22, speed, 7, "violet");
+      }
+    }
+
+    function addBullet(x, y, angle, speed, radius, type) {
+      bullets.push({
+        x,
+        y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        radius,
+        type,
+        spin: Math.random() * Math.PI * 2,
+      });
+    }
+
+    function updateBullets(dt) {
+      for (let i = bullets.length - 1; i >= 0; i--) {
+        const b = bullets[i];
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
+        b.spin += 0.12 * dt;
+
+        if (b.x < -70 || b.x > canvas.width + 70 || b.y < -70 || b.y > canvas.height + 70) {
+          bullets.splice(i, 1);
+          continue;
+        }
+
+        const dist = Math.hypot(b.x - player.x, b.y - player.y);
+        if (dist < b.radius + player.hitRadius && performance.now() > player.invincibleUntil) {
+          hitPlayer();
+          bullets.splice(i, 1);
+        }
+      }
+    }
+
+    function hitPlayer() {
+      lives -= 1;
+      shake = 18;
+      player.invincibleUntil = performance.now() + 1600;
+      burst(player.x, player.y, 34);
+
+      if (lives <= 0) gameOver();
+    }
+
+    function gameOver() {
+      running = false;
+      overlayTitle.textContent = "Game Over";
+      overlayText.innerHTML = `최종 점수 <strong>${Math.floor(score)}</strong><br />탄막 밀도를 읽고 빈틈으로 파고드는 감각이 핵심입니다.`;
+      startBtn.textContent = "다시 시작";
+      overlay.classList.add("show");
+    }
+
+    function burst(x, y, count) {
+      for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 1.8 + Math.random() * 5;
+        particles.push({
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          life: 36 + Math.random() * 24,
+          maxLife: 60,
+          size: 2 + Math.random() * 4,
+        });
+      }
+    }
+
+    function updateParticles(dt) {
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vx *= 0.98;
+        p.vy *= 0.98;
+        p.life -= dt;
+        if (p.life <= 0) particles.splice(i, 1);
+      }
+    }
+
+    function draw(now) {
+      ctx.save();
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (shake > 0.4) {
+        ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+      }
+
+      drawBackground(now);
+      drawBoss(now);
+      drawBullets();
+      drawParticles();
+      drawPlayer(now);
+      drawVignette();
+      ctx.restore();
+    }
+
+    function drawBackground(now) {
+      const grid = 42;
+      ctx.fillStyle = "#060611";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      const grd = ctx.createRadialGradient(canvas.width / 2, canvas.height / 2, 20, canvas.width / 2, canvas.height / 2, 620);
+      grd.addColorStop(0, "rgba(0,229,255,0.10)");
+      grd.addColorStop(0.55, "rgba(255,42,161,0.07)");
+      grd.addColorStop(1, "rgba(0,0,0,0.42)");
+      ctx.fillStyle = grd;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.strokeStyle = "rgba(0, 229, 255, 0.10)";
+      ctx.lineWidth = 1;
+      const offset = (now / 38) % grid;
+      for (let x = -grid; x < canvas.width + grid; x += grid) {
+        ctx.beginPath();
+        ctx.moveTo(x + offset, 0);
+        ctx.lineTo(x + offset - 85, canvas.height);
+        ctx.stroke();
+      }
+      for (let y = -grid; y < canvas.height + grid; y += grid) {
+        ctx.beginPath();
+        ctx.moveTo(0, y + offset);
+        ctx.lineTo(canvas.width, y + offset);
+        ctx.stroke();
+      }
+    }
+
+    function drawBoss(now) {
+      ctx.save();
+      ctx.translate(boss.x, boss.y);
+      ctx.rotate(now / 900);
+      glow("#ff2aa1", 30);
+      ctx.fillStyle = "rgba(255,42,161,0.15)";
+      ctx.strokeStyle = "#ff2aa1";
+      ctx.lineWidth = 3;
+
+      ctx.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const a = (Math.PI * 2 * i) / 8;
+        const r = i % 2 === 0 ? 43 : 23;
+        const x = Math.cos(a) * r;
+        const y = Math.sin(a) * r;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      glow("#00e5ff", 18);
+      ctx.fillStyle = "#00e5ff";
+      ctx.beginPath();
+      ctx.arc(0, 0, 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawBullets() {
+      for (const b of bullets) {
+        let color = "#00e5ff";
+        if (b.type === "pink") color = "#ff2aa1";
+        if (b.type === "gold") color = "#ffe600";
+        if (b.type === "violet") color = "#a855f7";
+
+        ctx.save();
+        ctx.translate(b.x, b.y);
+        ctx.rotate(b.spin);
+        glow(color, 18);
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, b.radius * 0.72, b.radius * 1.25, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "rgba(255,255,255,0.82)";
+        ctx.beginPath();
+        ctx.arc(-b.radius * 0.15, -b.radius * 0.22, b.radius * 0.25, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    function drawPlayer(now) {
+      const invincible = now < player.invincibleUntil;
+      if (invincible && Math.floor(now / 90) % 2 === 0) return;
+
+      ctx.save();
+      ctx.translate(player.x, player.y);
+      const pulse = 1 + Math.sin(now / 120) * 0.05;
+      ctx.scale(pulse, pulse);
+
+      glow("#00e5ff", invincible ? 38 : 24);
+      ctx.fillStyle = "rgba(0, 229, 255, 0.18)";
+      ctx.strokeStyle = "#00e5ff";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(0, -22);
+      ctx.lineTo(17, 17);
+      ctx.lineTo(0, 9);
+      ctx.lineTo(-17, 17);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#fff";
+      ctx.beginPath();
+      ctx.arc(0, 0, player.hitRadius, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = "rgba(255,255,255,0.45)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(0, 0, player.hitRadius + 6, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawParticles() {
+      for (const p of particles) {
+        const alpha = Math.max(0, p.life / p.maxLife);
+        ctx.globalAlpha = alpha;
+        glow("#ffffff", 8);
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+    }
+
+    function drawVignette() {
+      const v = ctx.createRadialGradient(canvas.width / 2, canvas.height / 2, 150, canvas.width / 2, canvas.height / 2, 610);
+      v.addColorStop(0, "rgba(0,0,0,0)");
+      v.addColorStop(1, "rgba(0,0,0,0.58)");
+      ctx.fillStyle = v;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+
+    function glow(color, blur) {
+      ctx.shadowColor = color;
+      ctx.shadowBlur = blur;
+    }
+
+    function clamp(value, min, max) {
+      return Math.max(min, Math.min(max, value));
+    }
+  </script>
+</body>
+</html>
